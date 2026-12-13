@@ -25,6 +25,7 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  isUsingCustomFirebaseConfig,
 } from '../lib/firebase';
 import {
   DEFAULT_GALLERY_ITEMS,
@@ -311,7 +312,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         );
       } else if (msg.includes('unauthorized-domain')) {
         setAuthError(
-          `Domain "${window.location.hostname}" is not allowlisted in Firebase Authentication -> Settings -> Authorized domains.`
+          isUsingCustomFirebaseConfig
+            ? `Domain "${window.location.hostname}" is not allowlisted in your Firebase project's Authentication -> Settings -> Authorized domains.`
+            : 'Google sign-in is restricted to the authorized CarsPaa Studio CRM URL for this hosted backend. Open the authorized CRM link below to sign in — it connects to the exact same live database.'
         );
       } else if (
         msg.includes('web-storage-unsupported') ||

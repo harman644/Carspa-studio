@@ -12,8 +12,45 @@ import {
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const envApiKey = (import.meta.env.VITE_FIREBASE_API_KEY || '').trim();
+const envProjectId = (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim();
+const envAuthDomain = (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim();
+const envAppId = (import.meta.env.VITE_FIREBASE_APP_ID || '').trim();
+const envStorageBucket = (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '').trim();
+const envMessagingSenderId = (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim();
+const envDatabaseId = (import.meta.env.VITE_FIREBASE_DATABASE_ID || '').trim();
+
+export const isUsingCustomFirebaseConfig = Boolean(envApiKey && envProjectId);
+
+export const activeFirebaseConfig = isUsingCustomFirebaseConfig
+  ? {
+      apiKey: envApiKey,
+      authDomain: envAuthDomain || `${envProjectId}.firebaseapp.com`,
+      projectId: envProjectId,
+      appId: envAppId,
+      storageBucket: envStorageBucket || `${envProjectId}.firebasestorage.app`,
+      messagingSenderId: envMessagingSenderId,
+      firestoreDatabaseId: envDatabaseId || '(default)',
+    }
+  : firebaseConfig;
+
+export const AUTHORIZED_CRM_ORIGIN =
+  'https://ais-pre-imc4sismtj7ucyglzhz3ew-177952117367.asia-east1.run.app';
+
+export function isHostedOnAuthorizedStudioDomain(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    !host ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.run.app') ||
+    host.endsWith('.firebaseapp.com') ||
+    host.endsWith('.web.app')
+  );
+}
+
+const app = initializeApp(activeFirebaseConfig);
+export const db = getFirestore(app, activeFirebaseConfig.firestoreDatabaseId);
 
 let authInstance: Auth;
 try {

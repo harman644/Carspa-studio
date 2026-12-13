@@ -9,7 +9,12 @@ import {
   LogOut,
   ShieldAlert,
 } from 'lucide-react';
-import firebaseConfig from '../../../firebase-applet-config.json';
+import {
+  AUTHORIZED_CRM_ORIGIN,
+  activeFirebaseConfig,
+  isHostedOnAuthorizedStudioDomain,
+  isUsingCustomFirebaseConfig,
+} from '../../lib/firebase';
 import { useStudio } from '../../context/StudioContext';
 import { CarsPaaLogo } from '../common/CarsPaaLogo';
 
@@ -39,8 +44,21 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const currentHostname =
     typeof window !== 'undefined' ? window.location.hostname : '';
-  const isDomainError = Boolean(authError && authError.includes('Authorized domains'));
-  const firebaseAuthSettingsUrl = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+  const currentPath =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+      ? window.location.pathname
+      : '/admin';
+  const authorizedCrmUrl = `${AUTHORIZED_CRM_ORIGIN}${currentPath}`;
+  const isExternalHostedDefaultBackend =
+    Boolean(currentHostname) &&
+    !isUsingCustomFirebaseConfig &&
+    !isHostedOnAuthorizedStudioDomain(currentHostname);
+  const isCustomDomainError = Boolean(
+    isUsingCustomFirebaseConfig &&
+      authError &&
+      authError.includes('Authorized domains')
+  );
+  const firebaseAuthSettingsUrl = `https://console.firebase.google.com/project/${activeFirebaseConfig.projectId}/authentication/settings`;
 
   const handleCopyDomain = async () => {
     if (!currentHostname) return;
@@ -100,13 +118,13 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             </div>
           )}
 
-          {authError && (
+          {authError && !isExternalHostedDefaultBackend && (
             <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-3">
               <div className="flex items-start gap-2.5">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
                 <span>{authError}</span>
               </div>
-              {isDomainError && currentHostname && (
+              {isCustomDomainError && currentHostname && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
@@ -159,6 +177,29 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 <LogOut className="w-4 h-4" />
                 Sign Out & Switch Account
               </button>
+            </div>
+          ) : isExternalHostedDefaultBackend ? (
+            <div className="space-y-4">
+              <div className="p-4 rounded-lg bg-[#080808] border border-[#F5BD12]/35 text-xs text-[#D4D4D4] space-y-2">
+                <p className="font-semibold text-[#F5BD12]">
+                  CRM Login Hosted on Authorized Studio Portal
+                </p>
+                <p className="text-[#A5A5A5] leading-relaxed">
+                  Public bookings and inquiries from{' '}
+                  <span className="text-white font-mono">{currentHostname}</span> sync directly
+                  to your live database. Google Sign-In is allowlisted on the official CarsPaa
+                  Studio CRM portal below (or via your own{' '}
+                  <span className="text-white font-mono">VITE_FIREBASE_*</span> variables in
+                  Vercel).
+                </p>
+              </div>
+              <a
+                href={authorizedCrmUrl}
+                className="btn-gold-glow w-full inline-flex items-center justify-center gap-2.5 py-3 px-4 rounded-lg bg-[#F5BD12] text-[#080808] font-semibold text-sm hover:bg-[#e5ae0b] transition-colors"
+              >
+                <ExternalLink className="w-4 h-4" />
+                Open Authorized CRM Portal
+              </a>
             </div>
           ) : (
             <div className="space-y-4">
