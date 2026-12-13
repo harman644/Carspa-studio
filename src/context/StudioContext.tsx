@@ -1,0 +1,357 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  GoogleAuthProvider,
+  User,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
+import {
+  BOOTSTRAPPED_ADMIN_EMAILS,
+  OperationType,
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+} from '../lib/firebase';
+import {
+  DEFAULT_GALLERY_ITEMS,
+  DEFAULT_SERVICES,
+  DEFAULT_STUDIO_SETTINGS,
+  initializeStudioCatalogInFirestore,
+} from '../data/defaults';
+import {
+  GalleryItem,
+  ServiceItem,
+  StaffMember,
+  StaffRole,
+  StudioSettings,
+} from '../types/crm';
+
+interface StudioContextValue {
+  currentPath: string;
+  navigate: (path: string) => void;
+  authReady: boolean;
+  user: User | null;
+  staffProfile: StaffMember | null;
+  staffRole: StaffRole | null;
+  isStaff: boolean;
+  authLoading: boolean;
+  authError: string | null;
+  signInWithGoogle: () => Promise<void>;
+  signInWithGoogleIdToken: (idToken: string) => Promise<void>;
+  signOutUser: () => Promise<void>;
+  settings: StudioSettings;
+  services: ServiceItem[];
+  gallery: GalleryItem[];
+  catalogLoadedFromDb: boolean;
+  refreshPublicCatalog: () => Promise<void>;
+  preselectedServiceId: string | null;
+  setPreselectedServiceId: (id: string | null) => void;
+}
+
+const StudioContext = createContext<StudioContextValue | null>(null);
+
+export function StudioProvider({ children }: { children: React.ReactNode }) {
+  const [currentPath, setCurrentPath] = useState<string>(() => {
+    return window.location.pathname || '/';
+  });
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [staffProfile, setStaffProfile] = useState<StaffMember | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [settings, setSettings] = useState<StudioSettings>(DEFAULT_STUDIO_SETTINGS);
+  const [services, setServices] = useState<ServiceItem[]>(DEFAULT_SERVICES);
+  const [gallery, setGallery] = useState<GalleryItem[]>(DEFAULT_GALLERY_ITEMS);
+  const [catalogLoadedFromDb, setCatalogLoadedFromDb] = useState(false);
+  const [preselectedServiceId, setPreselectedServiceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentPath(window.location.pathname || '/');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setCurrentPath(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const refreshPublicCatalog = useCallback(async () => {
+    try {
+      const settingsSnap = await getDoc(doc(db, 'settings', 'studio'));
+      if (settingsSnap.exists()) {
+        const stored = settingsSnap.data() as Partial<StudioSettings>;
+        const pickValue = (val: string | undefined, fallback: string, staleValues: string[] = []) => {
+          const trimmed = (val || '').trim();
+          if (!trimmed || trimmed.startsWith('[Configure') || staleValues.includes(trimmed)) {
+            return fallback;
+          }
+          return trimmed;
+        };
+        setSettings({
+          ...DEFAULT_STUDIO_SETTINGS,
+          ...stored,
+          phone: pickValue(stored.phone, DEFAULT_STUDIO_SETTINGS.phone),
+          whatsappNumber: pickValue(stored.whatsappNumber, DEFAULT_STUDIO_SETTINGS.whatsappNumber),
+          email: pickValue(stored.email, DEFAULT_STUDIO_SETTINGS.email),
+          address: pickValue(stored.address, DEFAULT_STUDIO_SETTINGS.address),
+          cityRegion: pickValue(stored.cityRegion, DEFAULT_STUDIO_SETTINGS.cityRegion),
+          openingHours: pickValue(stored.openingHours, DEFAULT_STUDIO_SETTINGS.openingHours),
+          currencySymbol: pickValue(stored.currencySymbol, DEFAULT_STUDIO_SETTINGS.currencySymbol, ['$']),
+          instagramHandle: pickValue(stored.instagramHandle, DEFAULT_STUDIO_SETTINGS.instagramHandle, ['@carspaa.studio']),
+          instagramUrl: pickValue(stored.instagramUrl, DEFAULT_STUDIO_SETTINGS.instagramUrl, ['https://www.instagram.com/']),
+          facebookPageName: pickValue(stored.facebookPageName, DEFAULT_STUDIO_SETTINGS.facebookPageName),
+          facebookUrl: pickValue(stored.facebookUrl, DEFAULT_STUDIO_SETTINGS.facebookUrl, ['https://www.facebook.com/']),
+          youtubeHandle: pickValue(stored.youtubeHandle, DEFAULT_STUDIO_SETTINGS.youtubeHandle),
+          youtubeUrl: pickValue(stored.youtubeUrl, DEFAULT_STUDIO_SETTINGS.youtubeUrl),
+        });
+      }
+
+      const servicesSnap = await getDocs(
+        query(collection(db, 'services'), orderBy('sortOrder', 'asc'), limit(30))
+      );
+      if (!servicesSnap.empty) {
+        const list = servicesSnap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ServiceItem, 'id'>),
+        }));
+        setServices(list);
+        setCatalogLoadedFromDb(true);
+      }
+
+      const gallerySnap = await getDocs(
+        query(collection(db, 'gallery'), limit(50))
+      );
+      if (!gallerySnap.empty) {
+        const items = gallerySnap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<GalleryItem, 'id'>),
+        }));
+        setGallery(items);
+      }
+    } catch (error) {
+      console.warn('Public catalog fetch note:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPublicCatalog();
+  }, [refreshPublicCatalog]);
+
+  const resolveStaffAccess = useCallback(async (firebaseUser: User | null) => {
+    if (!firebaseUser) {
+      setStaffProfile(null);
+      setAuthReady(true);
+      return;
+    }
+
+    setAuthError(null);
+    const email = (firebaseUser.email || '').toLowerCase();
+
+    try {
+      const staffRef = doc(db, 'staff', firebaseUser.uid);
+      const staffSnap = await getDoc(staffRef);
+
+      if (staffSnap.exists()) {
+        const data = staffSnap.data() as Omit<StaffMember, 'id'>;
+        if (data.status === 'Active') {
+          setStaffProfile({ id: staffSnap.id, ...data });
+        } else {
+          setStaffProfile(null);
+          setAuthError('Your staff account is currently marked Inactive. Contact a Super Admin.');
+        }
+      } else if (BOOTSTRAPPED_ADMIN_EMAILS.includes(email)) {
+        if (!firebaseUser.emailVerified) {
+          setStaffProfile(null);
+          setAuthError('Your Google account email must be verified to access Super Admin CRM.');
+        } else {
+          const adminDoc: Omit<StaffMember, 'id'> = {
+            name: firebaseUser.displayName || 'Studio Owner',
+            email,
+            phone: '',
+            role: 'Super Admin',
+            status: 'Active',
+            workingHours: 'Mon–Sun 09:00 – 19:00',
+            specialization: 'Studio Operations & Quality Control',
+            completedJobs: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          await setDoc(staffRef, adminDoc);
+          setStaffProfile({ id: firebaseUser.uid, ...adminDoc });
+
+          // Initialize catalog in Firestore on first Super Admin boot without blocking login
+          try {
+            const checkServices = await getDocs(query(collection(db, 'services'), limit(1)));
+            if (checkServices.empty) {
+              await initializeStudioCatalogInFirestore();
+              await refreshPublicCatalog();
+            }
+          } catch (catErr) {
+            console.warn('Catalog initialization note:', catErr);
+          }
+        }
+      } else if (email && firebaseUser.emailVerified) {
+        // Check if this user has a pre-authorized invite
+        const inviteRef = doc(db, 'staffInvites', email);
+        const inviteSnap = await getDoc(inviteRef);
+        if (inviteSnap.exists()) {
+          const invite = inviteSnap.data() as {
+            name: string;
+            email: string;
+            role: StaffRole;
+          };
+          const newStaff: Omit<StaffMember, 'id'> = {
+            name: invite.name || firebaseUser.displayName || email,
+            email,
+            phone: '',
+            role: invite.role,
+            status: 'Active',
+            workingHours: 'Mon–Sat 09:00 – 18:00',
+            specialization: invite.role,
+            completedJobs: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          await setDoc(staffRef, newStaff);
+          await deleteDoc(inviteRef);
+          setStaffProfile({ id: firebaseUser.uid, ...newStaff });
+        } else {
+          setStaffProfile(null);
+        }
+      } else {
+        setStaffProfile(null);
+      }
+    } catch (error) {
+      console.error('Staff resolution error:', error);
+      setAuthError(
+        error instanceof Error ? error.message : 'Unable to verify staff permissions.'
+      );
+      setStaffProfile(null);
+    } finally {
+      setAuthReady(true);
+    }
+  }, [refreshPublicCatalog]);
+
+  useEffect(() => {
+    void getRedirectResult(auth).catch(() => {
+      // Ignore redirect checks when no redirect flow is active
+    });
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      void resolveStaffAccess(firebaseUser);
+    });
+    return unsubscribe;
+  }, [resolveStaffAccess]);
+
+  const signInWithGoogleIdToken = useCallback(async (idToken: string) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const credential = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, credential);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to complete Google sign-in.';
+      setAuthError(msg);
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to sign in with Google.';
+      if (msg.includes('popup-blocked')) {
+        setAuthError(
+          'Your browser blocked the sign-in popup. Use the Google Sign-In button above or open the CRM in a new browser tab.'
+        );
+      } else if (
+        msg.includes('web-storage-unsupported') ||
+        msg.includes('missing initial state') ||
+        msg.includes('missing-or-invalid-nonce')
+      ) {
+        setAuthError(
+          'Third-party browser storage is restricted in this embedded view. Open the CRM in a new full browser tab or use the primary Google Sign-In button above.'
+        );
+      } else if (!msg.includes('popup-closed-by-user')) {
+        setAuthError(msg);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const signOutUser = useCallback(async () => {
+    try {
+      await signOut(auth);
+      setStaffProfile(null);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'auth/signOut');
+    }
+  }, []);
+
+  const staffRole = staffProfile?.role ?? null;
+  const isStaff = Boolean(staffProfile && staffProfile.status === 'Active');
+
+  return (
+    <StudioContext.Provider
+      value={{
+        currentPath,
+        navigate,
+        authReady,
+        user,
+        staffProfile,
+        staffRole,
+        isStaff,
+        authLoading,
+        authError,
+        signInWithGoogle,
+        signInWithGoogleIdToken,
+        signOutUser,
+        settings,
+        services,
+        gallery,
+        catalogLoadedFromDb,
+        refreshPublicCatalog,
+        preselectedServiceId,
+        setPreselectedServiceId,
+      }}
+    >
+      {children}
+    </StudioContext.Provider>
+  );
+}
+
+export function useStudio(): StudioContextValue {
+  const ctx = useContext(StudioContext);
+  if (!ctx) {
+    throw new Error('useStudio must be used inside StudioProvider');
+  }
+  return ctx;
+}

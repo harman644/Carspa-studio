@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", "EB Garamond", Garamond, Georgia, serif;
+  --font-sans: "EB Garamond", Garamond, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-studio-black: #080808;
+  --color-studio-charcoal: #151515;
+  --color-studio-surface: #1C1C1C;
+  --color-studio-gold: #F5BD12;
+  --color-studio-green: #119447;
+  --color-studio-muted: #A5A5A5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    letter-spacing: 0.01em;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes studio-sheen {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes crm-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-sheen {
+  animation: studio-sheen 7.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.03) 75%
+  );
+  background-size: 200% 100%;
+  animation: crm-shimmer 1.6s ease-in-out infinite;
+}
+
+.btn-gold-glow {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-gold-glow:hover:not(:disabled) {
+  box-shadow: 0 8px 26px -6px rgba(245, 189, 18, 0.42);
+}
+
+.btn-gold-glow:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.luxury-card-shadow {
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 260ms ease,
+    box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.luxury-card-shadow:hover {
+  box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.85), 0 0 24px -12px rgba(245, 189, 18, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee,
+  .animate-sheen,
+  .skeleton-shimmer {
+    animation: none;
+  }
+  .btn-gold-glow,
+  .luxury-card-shadow {
+    transition: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #080808 !important;
+  }
+}

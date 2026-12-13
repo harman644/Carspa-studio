@@ -1,0 +1,690 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Helpers (Phase 3)
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email in [
+        'shonkijatt270808@gmail.com',
+        'carspaaofficial@gmail.com'
+      ];
+    }
+
+    function staffPath(uid) {
+      return /databases/$(database)/documents/staff/$(uid);
+    }
+
+    function hasActiveStaffRole(roles) {
+      return isVerified() &&
+        exists(staffPath(request.auth.uid)) &&
+        get(staffPath(request.auth.uid)).data.status == 'Active' &&
+        get(staffPath(request.auth.uid)).data.role in roles;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || hasActiveStaffRole(['Super Admin']);
+    }
+
+    function isManagerOrAdmin() {
+      return isSuperAdmin() || hasActiveStaffRole(['Manager']);
+    }
+
+    function isSalesOrAbove() {
+      return isManagerOrAdmin() || hasActiveStaffRole(['Sales Executive']);
+    }
+
+    function isStaff() {
+      return isSalesOrAbove() || hasActiveStaffRole(['Detailing Technician']);
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is int || data[key] is float);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isBoundedStringArray(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isBoundedMapArray(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidStudioSettings(data) {
+      return data.keys().hasAll([
+          'businessName', 'tagline', 'phone', 'email', 'address',
+          'lat', 'lng', 'openingHours', 'taxRate', 'currencySymbol', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'businessName', 'tagline', 'phone', 'whatsappNumber', 'email', 'address',
+          'cityRegion', 'lat', 'lng', 'openingHours', 'taxRate', 'currencySymbol',
+          'instagramHandle', 'instagramUrl', 'facebookPageName', 'facebookUrl',
+          'youtubeHandle', 'youtubeUrl', 'heroHeadline',
+          'heroSubheading', 'aboutStory', 'philosophy', 'updatedAt'
+        ]) &&
+        data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100 &&
+        data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 160 &&
+        data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+        isOptionalString(data, 'whatsappNumber', 30) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 240 &&
+        isOptionalString(data, 'cityRegion', 100) &&
+        (data.lat is int || data.lat is float) &&
+        (data.lng is int || data.lng is float) &&
+        data.openingHours is string && data.openingHours.size() >= 2 && data.openingHours.size() <= 200 &&
+        (data.taxRate is int || data.taxRate is float) && data.taxRate >= 0 && data.taxRate <= 50 &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 10 &&
+        isOptionalString(data, 'instagramHandle', 80) &&
+        isOptionalString(data, 'instagramUrl', 200) &&
+        isOptionalString(data, 'facebookPageName', 120) &&
+        isOptionalString(data, 'facebookUrl', 200) &&
+        isOptionalString(data, 'youtubeHandle', 80) &&
+        isOptionalString(data, 'youtubeUrl', 200) &&
+        isOptionalString(data, 'heroHeadline', 140) &&
+        isOptionalString(data, 'heroSubheading', 240) &&
+        isOptionalString(data, 'aboutStory', 2000) &&
+        isOptionalString(data, 'philosophy', 1500) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminConfig(data) {
+      return data.keys().hasAll([
+          'workingDays', 'openTime', 'closeTime', 'slotDurationMinutes',
+          'maxBaysPerSlot', 'autoReminders', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workingDays', 'openTime', 'closeTime', 'slotDurationMinutes',
+          'maxBaysPerSlot', 'autoReminders', 'whatsappBusinessEnabled',
+          'smtpHost', 'smtpPort', 'smtpSenderEmail', 'lowStockAlertDefault',
+          'demoSeeded', 'updatedAt'
+        ]) &&
+        isBoundedStringArray(data.workingDays, 7) &&
+        data.openTime is string && data.openTime.size() <= 10 &&
+        data.closeTime is string && data.closeTime.size() <= 10 &&
+        (data.slotDurationMinutes is int || data.slotDurationMinutes is float) && data.slotDurationMinutes >= 15 && data.slotDurationMinutes <= 480 &&
+        (data.maxBaysPerSlot is int || data.maxBaysPerSlot is float) && data.maxBaysPerSlot >= 1 && data.maxBaysPerSlot <= 20 &&
+        data.autoReminders is bool &&
+        isOptionalBool(data, 'whatsappBusinessEnabled') &&
+        isOptionalString(data, 'smtpHost', 120) &&
+        isOptionalString(data, 'smtpPort', 10) &&
+        isOptionalString(data, 'smtpSenderEmail', 120) &&
+        isOptionalNumber(data, 'lowStockAlertDefault') &&
+        isOptionalBool(data, 'demoSeeded') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'name', 'slug', 'category', 'description', 'duration',
+          'benefits', 'features', 'packages', 'faqs', 'active', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'slug', 'category', 'tagline', 'description', 'duration',
+          'imageKey', 'benefits', 'features', 'packages', 'faqs',
+          'active', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9-]+$') &&
+        data.category is string && data.category.size() <= 60 &&
+        isOptionalString(data, 'tagline', 180) &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.duration is string && data.duration.size() <= 80 &&
+        isOptionalString(data, 'imageKey', 120) &&
+        isBoundedStringArray(data.benefits, 12) &&
+        isBoundedStringArray(data.features, 12) &&
+        isBoundedMapArray(data.packages, 8) &&
+        isBoundedMapArray(data.faqs, 10) &&
+        data.active is bool &&
+        (data.sortOrder is int || data.sortOrder is float) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'vehicleName', 'imageUrl', 'isBeforeAfter',
+          'featured', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'vehicleName', 'description', 'imageUrl',
+          'beforeImageUrl', 'isBeforeAfter', 'featured', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.category in ['Before & After', 'Ceramic Coating', 'PPF Installations', 'Paint Correction', 'Interior Detailing', 'Customer Vehicles'] &&
+        data.vehicleName is string && data.vehicleName.size() <= 100 &&
+        isOptionalString(data, 'description', 600) &&
+        data.imageUrl is string && data.imageUrl.size() <= 500 &&
+        isOptionalString(data, 'beforeImageUrl', 500) &&
+        data.isBeforeAfter is bool &&
+        data.featured is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll([
+          'name', 'email', 'role', 'status', 'workingHours', 'completedJobs',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'email', 'phone', 'role', 'status', 'workingHours',
+          'specialization', 'completedJobs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() <= 120 &&
+        isOptionalString(data, 'phone', 40) &&
+        data.role in ['Super Admin', 'Manager', 'Sales Executive', 'Detailing Technician'] &&
+        data.status in ['Active', 'Inactive'] &&
+        data.workingHours is string && data.workingHours.size() <= 80 &&
+        isOptionalString(data, 'specialization', 120) &&
+        (data.completedJobs is int || data.completedJobs is float) && data.completedJobs >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'invitedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'name', 'role', 'invitedBy', 'createdAt']) &&
+        data.email is string && data.email.size() <= 120 &&
+        data.name is string && data.name.size() <= 100 &&
+        data.role in ['Super Admin', 'Manager', 'Sales Executive', 'Detailing Technician'] &&
+        data.invitedBy is string && data.invitedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStaffInviteClaim(staffId) {
+      return isVerified() &&
+        staffId == request.auth.uid &&
+        exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)) &&
+        incoming().role == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.role &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'Active';
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'customerCode', 'fullName', 'phone', 'vehicleBrand', 'vehicleModel',
+          'totalBookings', 'totalSpending', 'lifetimeValue', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerCode', 'fullName', 'phone', 'email', 'address', 'lat', 'lng',
+          'vehicleBrand', 'vehicleModel', 'vehicleReg', 'notes', 'birthday',
+          'totalBookings', 'totalSpending', 'lastServiceDate', 'lifetimeValue',
+          'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerCode is string && data.customerCode.size() <= 30 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+        isOptionalString(data, 'email', 120) &&
+        isOptionalString(data, 'address', 240) &&
+        isOptionalNumber(data, 'lat') &&
+        isOptionalNumber(data, 'lng') &&
+        data.vehicleBrand is string && data.vehicleBrand.size() <= 60 &&
+        data.vehicleModel is string && data.vehicleModel.size() <= 80 &&
+        isOptionalString(data, 'vehicleReg', 30) &&
+        isOptionalString(data, 'notes', 1500) &&
+        isOptionalString(data, 'birthday', 20) &&
+        (data.totalBookings is int || data.totalBookings is float) && data.totalBookings >= 0 &&
+        (data.totalSpending is int || data.totalSpending is float) && data.totalSpending >= 0 &&
+        isOptionalString(data, 'lastServiceDate', 30) &&
+        (data.lifetimeValue is int || data.lifetimeValue is float) && data.lifetimeValue >= 0 &&
+        isOptionalBool(data, 'isDemo') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['name', 'phone', 'source', 'stage', 'communicationLog', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'phone', 'email', 'vehicleInfo', 'serviceInterest', 'source',
+          'stage', 'assignedStaffId', 'assignedStaffName', 'followUpDate',
+          'notes', 'communicationLog', 'convertedCustomerId', 'isDemo',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+        isOptionalString(data, 'email', 120) &&
+        isOptionalString(data, 'vehicleInfo', 140) &&
+        isOptionalString(data, 'serviceInterest', 120) &&
+        data.source in ['Website', 'Instagram', 'Facebook', 'WhatsApp', 'Phone call', 'Walk-in', 'Referral'] &&
+        data.stage in ['New Lead', 'Contacted', 'Interested', 'Quotation Sent', 'Follow-up', 'Converted', 'Lost'] &&
+        isOptionalString(data, 'assignedStaffId', 128) &&
+        isOptionalString(data, 'assignedStaffName', 100) &&
+        isOptionalString(data, 'followUpDate', 30) &&
+        isOptionalString(data, 'notes', 1500) &&
+        isBoundedMapArray(data.communicationLog, 25) &&
+        isOptionalString(data, 'convertedCustomerId', 128) &&
+        isOptionalBool(data, 'isDemo') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'bookingCode', 'customerName', 'customerPhone', 'serviceName',
+          'vehicleType', 'vehicleBrand', 'vehicleModel', 'appointmentDate',
+          'timeSlot', 'durationMinutes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingCode', 'customerId', 'customerName', 'customerPhone',
+          'customerEmail', 'customerAddress', 'customerLat', 'customerLng',
+          'serviceId', 'serviceName', 'packageName', 'vehicleType',
+          'vehicleBrand', 'vehicleModel', 'vehicleReg', 'appointmentDate',
+          'timeSlot', 'durationMinutes', 'status', 'assignedStaffId',
+          'assignedStaffName', 'requirements', 'internalNotes',
+          'estimatedAmount', 'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingCode is string && data.bookingCode.size() <= 30 &&
+        isOptionalString(data, 'customerId', 128) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        data.customerPhone is string && data.customerPhone.size() >= 3 && data.customerPhone.size() <= 40 &&
+        isOptionalString(data, 'customerEmail', 120) &&
+        isOptionalString(data, 'customerAddress', 240) &&
+        isOptionalNumber(data, 'customerLat') &&
+        isOptionalNumber(data, 'customerLng') &&
+        isOptionalString(data, 'serviceId', 128) &&
+        data.serviceName is string && data.serviceName.size() <= 100 &&
+        isOptionalString(data, 'packageName', 100) &&
+        data.vehicleType is string && data.vehicleType.size() <= 50 &&
+        data.vehicleBrand is string && data.vehicleBrand.size() <= 60 &&
+        data.vehicleModel is string && data.vehicleModel.size() <= 80 &&
+        isOptionalString(data, 'vehicleReg', 30) &&
+        data.appointmentDate is string && data.appointmentDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string && data.timeSlot.size() <= 20 &&
+        (data.durationMinutes is int || data.durationMinutes is float) && data.durationMinutes >= 15 && data.durationMinutes <= 1440 &&
+        data.status in ['New', 'Confirmed', 'Pending', 'In Progress', 'Completed', 'Cancelled'] &&
+        isOptionalString(data, 'assignedStaffId', 128) &&
+        isOptionalString(data, 'assignedStaffName', 100) &&
+        isOptionalString(data, 'requirements', 1000) &&
+        isOptionalString(data, 'internalNotes', 1500) &&
+        isOptionalNumber(data, 'estimatedAmount') &&
+        isOptionalBool(data, 'isDemo') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAvailabilitySlot(data) {
+      return data.keys().hasAll(['date', 'timeSlot', 'appointmentId', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['date', 'timeSlot', 'appointmentId', 'status', 'createdAt']) &&
+        data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string && data.timeSlot.size() <= 20 &&
+        isValidId(data.appointmentId) &&
+        data.status in ['Booked', 'Blocked'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll([
+          'quoteNumber', 'customerName', 'vehicleInfo', 'items',
+          'subtotal', 'discount', 'taxRate', 'taxAmount', 'total',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'quoteNumber', 'customerId', 'customerName', 'customerPhone',
+          'vehicleInfo', 'items', 'subtotal', 'discount', 'taxRate',
+          'taxAmount', 'total', 'status', 'validUntil', 'notes',
+          'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.quoteNumber is string && data.quoteNumber.size() <= 40 &&
+        isOptionalString(data, 'customerId', 128) &&
+        data.customerName is string && data.customerName.size() <= 120 &&
+        isOptionalString(data, 'customerPhone', 40) &&
+        data.vehicleInfo is string && data.vehicleInfo.size() <= 140 &&
+        isBoundedMapArray(data.items, 15) &&
+        (data.subtotal is int || data.subtotal is float) && data.subtotal >= 0 &&
+        (data.discount is int || data.discount is float) && data.discount >= 0 &&
+        (data.taxRate is int || data.taxRate is float) && data.taxRate >= 0 &&
+        (data.taxAmount is int || data.taxAmount is float) && data.taxAmount >= 0 &&
+        (data.total is int || data.total is float) && data.total >= 0 &&
+        data.status in ['Draft', 'Sent', 'Accepted', 'Expired', 'Converted'] &&
+        isOptionalString(data, 'validUntil', 30) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalBool(data, 'isDemo') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'invoiceNumber', 'customerName', 'vehicleInfo', 'items',
+          'subtotal', 'discount', 'taxRate', 'taxAmount', 'total',
+          'amountPaid', 'balanceDue', 'paymentStatus', 'payments',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceNumber', 'quotationId', 'appointmentId', 'customerId',
+          'customerName', 'customerPhone', 'customerEmail', 'customerAddress',
+          'vehicleInfo', 'items', 'subtotal', 'discount', 'taxRate',
+          'taxAmount', 'total', 'amountPaid', 'balanceDue', 'paymentStatus',
+          'payments', 'dueDate', 'notes', 'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() <= 40 &&
+        isOptionalString(data, 'quotationId', 128) &&
+        isOptionalString(data, 'appointmentId', 128) &&
+        isOptionalString(data, 'customerId', 128) &&
+        data.customerName is string && data.customerName.size() <= 120 &&
+        isOptionalString(data, 'customerPhone', 40) &&
+        isOptionalString(data, 'customerEmail', 120) &&
+        isOptionalString(data, 'customerAddress', 240) &&
+        data.vehicleInfo is string && data.vehicleInfo.size() <= 140 &&
+        isBoundedMapArray(data.items, 15) &&
+        (data.subtotal is int || data.subtotal is float) && data.subtotal >= 0 &&
+        (data.discount is int || data.discount is float) && data.discount >= 0 &&
+        (data.taxRate is int || data.taxRate is float) && data.taxRate >= 0 &&
+        (data.taxAmount is int || data.taxAmount is float) && data.taxAmount >= 0 &&
+        (data.total is int || data.total is float) && data.total >= 0 &&
+        (data.amountPaid is int || data.amountPaid is float) && data.amountPaid >= 0 &&
+        (data.balanceDue is int || data.balanceDue is float) && data.balanceDue >= 0 &&
+        data.paymentStatus in ['Paid', 'Partially Paid', 'Unpaid', 'Overdue'] &&
+        isBoundedMapArray(data.payments, 25) &&
+        isOptionalString(data, 'dueDate', 30) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalBool(data, 'isDemo') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'supplier', 'quantity', 'unit',
+          'minStockLevel', 'purchasePrice', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'supplier', 'quantity', 'unit',
+          'minStockLevel', 'purchasePrice', 'notes', 'isDemo',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.supplier is string && data.supplier.size() <= 100 &&
+        (data.quantity is int || data.quantity is float) && data.quantity >= 0 &&
+        data.unit is string && data.unit.size() <= 30 &&
+        (data.minStockLevel is int || data.minStockLevel is float) && data.minStockLevel >= 0 &&
+        (data.purchasePrice is int || data.purchasePrice is float) && data.purchasePrice >= 0 &&
+        isOptionalString(data, 'notes', 500) &&
+        isOptionalBool(data, 'isDemo') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'message', 'read', 'priority', 'createdAt']) &&
+        data.keys().hasOnly(['type', 'title', 'message', 'relatedId', 'dueDate', 'read', 'priority', 'createdAt']) &&
+        data.type in ['Appointment', 'Quotation', 'Follow-up', 'Payment', 'Completion', 'Repeat Service', 'Birthday', 'Inventory'] &&
+        data.title is string && data.title.size() <= 140 &&
+        data.message is string && data.message.size() <= 400 &&
+        isOptionalString(data, 'relatedId', 128) &&
+        isOptionalString(data, 'dueDate', 30) &&
+        data.read is bool &&
+        data.priority in ['High', 'Medium', 'Low'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['actorName', 'action', 'entityType', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['actorName', 'action', 'entityType', 'entityId', 'summary', 'createdAt']) &&
+        data.actorName is string && data.actorName.size() <= 100 &&
+        data.action is string && data.action.size() <= 60 &&
+        data.entityType is string && data.entityType.size() <= 40 &&
+        isOptionalString(data, 'entityId', 128) &&
+        data.summary is string && data.summary.size() <= 240 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Match Blocks
+    // ---------------------------------------------------------
+
+    // Connection test document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Public studio configuration (no private credentials)
+    match /settings/{settingId} {
+      allow get: if settingId == 'studio';
+      allow create, update: if isValidId(settingId) && isManagerOrAdmin() &&
+        isValidStudioSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Internal CRM settings
+    match /adminSettings/{settingId} {
+      allow get: if isValidId(settingId) && isManagerOrAdmin();
+      allow create, update: if isValidId(settingId) && isManagerOrAdmin() &&
+        isValidAdminConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Detailing services catalog (publicly readable, admin-editable)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isValidId(serviceId) && isManagerOrAdmin() &&
+        isValidService(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isManagerOrAdmin();
+    }
+
+    // Gallery showcase (publicly readable, staff-manageable)
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isValidId(itemId) && isStaff() &&
+        isValidGalleryItem(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isStaff() &&
+        isValidGalleryItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isManagerOrAdmin();
+    }
+
+    // Staff roster & RBAC
+    match /staff/{staffId} {
+      allow get: if isValidId(staffId) && (isStaff() || (isSignedIn() && request.auth.uid == staffId));
+      allow list: if isStaff();
+      allow create: if isValidId(staffId) &&
+        isValidStaffMember(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isManagerOrAdmin() ||
+          (isBootstrappedAdmin() && staffId == request.auth.uid && incoming().role == 'Super Admin') ||
+          isValidStaffInviteClaim(staffId)
+        );
+      allow update: if isValidId(staffId) &&
+        isValidStaffMember(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isManagerOrAdmin() ||
+          (isStaff() && staffId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'workingHours', 'specialization', 'updatedAt']))
+        );
+      allow delete: if isValidId(staffId) && isSuperAdmin() && staffId != request.auth.uid;
+    }
+
+    // Trusted staff invites
+    match /staffInvites/{emailKey} {
+      allow get: if isManagerOrAdmin() || (isVerified() && request.auth.token.email == emailKey);
+      allow list: if isManagerOrAdmin();
+      allow create, update: if isManagerOrAdmin() &&
+        isValidStaffInvite(incoming()) && incoming().createdAt == request.time;
+      allow delete: if isManagerOrAdmin() || (isVerified() && request.auth.token.email == emailKey);
+    }
+
+    // Customer CRM records (PII isolated to Staff)
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(customerId) && isSalesOrAbove() &&
+        isValidCustomer(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isSalesOrAbove() &&
+        isValidCustomer(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(customerId) && isManagerOrAdmin();
+    }
+
+    // Leads pipeline (Public create as 'New Lead', CRM managed by Sales+)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isSalesOrAbove();
+      allow list: if isSalesOrAbove();
+      allow create: if isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isSalesOrAbove() || (
+            incoming().stage == 'New Lead' &&
+            incoming().communicationLog.size() == 0 &&
+            !('assignedStaffId' in incoming()) &&
+            !('convertedCustomerId' in incoming())
+          )
+        );
+      allow update: if isValidId(leadId) && isSalesOrAbove() &&
+        isValidLead(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(leadId) && isManagerOrAdmin();
+    }
+
+    // Appointments (PII isolated to Staff; Public booking creates 'New' status atomically with availability slot)
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isStaff() || (
+            incoming().status == 'New' &&
+            !('assignedStaffId' in incoming()) &&
+            !('internalNotes' in incoming())
+          )
+        );
+      allow update: if isValidId(appointmentId) && isStaff() &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isSalesOrAbove() || (
+            // Detailing Technicians can update job status and internalNotes
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(appointmentId) && isManagerOrAdmin();
+    }
+
+    // Non-PII Availability Lock (prevents double bookings)
+    match /availability/{slotKey} {
+      allow get: if isValidId(slotKey);
+      allow list: if true;
+      allow create: if isValidId(slotKey) &&
+        isValidAvailabilitySlot(incoming()) &&
+        incoming().createdAt == request.time && (
+          isStaff() ||
+          existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId))
+        );
+      allow update: if isValidId(slotKey) && isStaff() && isValidAvailabilitySlot(incoming());
+      allow delete: if isValidId(slotKey) && isStaff();
+    }
+
+    // Quotations
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isSalesOrAbove();
+      allow list: if isSalesOrAbove();
+      allow create: if isValidId(quotationId) && isSalesOrAbove() &&
+        isValidQuotation(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotationId) && isSalesOrAbove() &&
+        isValidQuotation(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quotationId) && isManagerOrAdmin();
+    }
+
+    // Invoices & Payments
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isSalesOrAbove();
+      allow list: if isSalesOrAbove();
+      allow create: if isValidId(invoiceId) && isSalesOrAbove() &&
+        isValidInvoice(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(invoiceId) && isSalesOrAbove() &&
+        isValidInvoice(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(invoiceId) && isManagerOrAdmin();
+    }
+
+    // Detailing Inventory
+    match /inventory/{itemId} {
+      allow get: if isValidId(itemId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(itemId) && isStaff() &&
+        isValidInventoryItem(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isStaff() &&
+        isValidInventoryItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isManagerOrAdmin();
+    }
+
+    // CRM Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(notificationId) && isStaff() &&
+        isValidNotification(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isStaff() &&
+        isValidNotification(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isManagerOrAdmin();
+    }
+
+    // CRM Activity Feed
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(activityId) && isStaff() &&
+        isValidActivity(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(activityId) && isSuperAdmin();
+    }
+  }
+}

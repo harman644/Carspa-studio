@@ -1,0 +1,6 @@
+{
+  "name": "CarsPaa Studio",
+  "description": "CarsPaa Studio — Purity In Every Polish. Luxury automotive detailing website, online booking platform, and full-featured SaaS CRM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

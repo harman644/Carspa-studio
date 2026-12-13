@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "StudioSettings": {
+      "title": "StudioSettings",
+      "description": "Publicly readable studio branding, contact placeholders, map coordinates, and editable website copy.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tagline": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "address": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "cityRegion": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "openingHours": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "taxRate": { "type": "number" },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "instagramHandle": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "instagramUrl": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "facebookPageName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "facebookUrl": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "youtubeHandle": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "youtubeUrl": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "heroHeadline": { "type": "string", "minLength": 5, "maxLength": 140 },
+        "heroSubheading": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "aboutStory": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "philosophy": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "tagline", "phone", "email", "address", "lat", "lng", "openingHours", "taxRate", "currencySymbol", "updatedAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Internal CRM settings, booking availability rules, notification preferences, and email provider configuration.",
+      "type": "object",
+      "properties": {
+        "workingDays": { "type": "array" },
+        "openTime": { "type": "string", "maxLength": 10 },
+        "closeTime": { "type": "string", "maxLength": 10 },
+        "slotDurationMinutes": { "type": "number" },
+        "maxBaysPerSlot": { "type": "number" },
+        "autoReminders": { "type": "boolean" },
+        "whatsappBusinessEnabled": { "type": "boolean" },
+        "smtpHost": { "type": "string", "maxLength": 120 },
+        "smtpPort": { "type": "string", "maxLength": 10 },
+        "smtpSenderEmail": { "type": "string", "maxLength": 120 },
+        "lowStockAlertDefault": { "type": "number" },
+        "demoSeeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workingDays", "openTime", "closeTime", "slotDurationMinutes", "maxBaysPerSlot", "autoReminders", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Detailing service catalog item with editable packages, benefits, features, and FAQs.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "category": { "type": "string", "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "duration": { "type": "string", "maxLength": 80 },
+        "imageKey": { "type": "string", "maxLength": 120 },
+        "benefits": { "type": "array" },
+        "features": { "type": "array" },
+        "packages": { "type": "array" },
+        "faqs": { "type": "array" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "category", "description", "duration", "benefits", "features", "packages", "faqs", "active", "sortOrder", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Automotive detailing showcase item supporting before-and-after comparison and category filtering.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Before & After", "Ceramic Coating", "PPF Installations", "Paint Correction", "Interior Detailing", "Customer Vehicles"] },
+        "vehicleName": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 600 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "beforeImageUrl": { "type": "string", "maxLength": 500 },
+        "isBeforeAfter": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "vehicleName", "imageUrl", "isBeforeAfter", "featured", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Employee profile and role-based access control record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["Super Admin", "Manager", "Sales Executive", "Detailing Technician"] },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "workingHours": { "type": "string", "maxLength": 80 },
+        "specialization": { "type": "string", "maxLength": 120 },
+        "completedJobs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "role", "status", "workingHours", "completedJobs", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Pre-authorized staff invitation keyed by lowercase email for secure role claiming.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["Super Admin", "Manager", "Sales Executive", "Detailing Technician"] },
+        "invitedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "invitedBy", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "CRM customer profile including vehicle details, address coordinates, and spending metrics.",
+      "type": "object",
+      "properties": {
+        "customerCode": { "type": "string", "maxLength": 30 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 240 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "vehicleBrand": { "type": "string", "maxLength": 60 },
+        "vehicleModel": { "type": "string", "maxLength": 80 },
+        "vehicleReg": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "birthday": { "type": "string", "maxLength": 20 },
+        "totalBookings": { "type": "number" },
+        "totalSpending": { "type": "number" },
+        "lastServiceDate": { "type": "string", "maxLength": 30 },
+        "lifetimeValue": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerCode", "fullName", "phone", "vehicleBrand", "vehicleModel", "totalBookings", "totalSpending", "lifetimeValue", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Sales pipeline lead captured from website forms or CRM staff.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "vehicleInfo": { "type": "string", "maxLength": 140 },
+        "serviceInterest": { "type": "string", "maxLength": 120 },
+        "source": { "type": "string", "enum": ["Website", "Instagram", "Facebook", "WhatsApp", "Phone call", "Walk-in", "Referral"] },
+        "stage": { "type": "string", "enum": ["New Lead", "Contacted", "Interested", "Quotation Sent", "Follow-up", "Converted", "Lost"] },
+        "assignedStaffId": { "type": "string", "maxLength": 128 },
+        "assignedStaffName": { "type": "string", "maxLength": 100 },
+        "followUpDate": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "communicationLog": { "type": "array" },
+        "convertedCustomerId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "source", "stage", "communicationLog", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Booked detailing appointment with vehicle, service, schedule, status, and staff assignment.",
+      "type": "object",
+      "properties": {
+        "bookingCode": { "type": "string", "maxLength": 30 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "customerEmail": { "type": "string", "maxLength": 120 },
+        "customerAddress": { "type": "string", "maxLength": 240 },
+        "customerLat": { "type": "number" },
+        "customerLng": { "type": "number" },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceName": { "type": "string", "maxLength": 100 },
+        "packageName": { "type": "string", "maxLength": 100 },
+        "vehicleType": { "type": "string", "maxLength": 50 },
+        "vehicleBrand": { "type": "string", "maxLength": 60 },
+        "vehicleModel": { "type": "string", "maxLength": 80 },
+        "vehicleReg": { "type": "string", "maxLength": 30 },
+        "appointmentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["New", "Confirmed", "Pending", "In Progress", "Completed", "Cancelled"] },
+        "assignedStaffId": { "type": "string", "maxLength": 128 },
+        "assignedStaffName": { "type": "string", "maxLength": 100 },
+        "requirements": { "type": "string", "maxLength": 1000 },
+        "internalNotes": { "type": "string", "maxLength": 1500 },
+        "estimatedAmount": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingCode", "customerName", "customerPhone", "serviceName", "vehicleType", "vehicleBrand", "vehicleModel", "appointmentDate", "timeSlot", "durationMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "AvailabilitySlot": {
+      "title": "AvailabilitySlot",
+      "description": "Non-PII booking slot reservation lock to prevent double bookings.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "appointmentId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Booked", "Blocked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "timeSlot", "appointmentId", "status", "createdAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Customer detailing quotation with itemized services, taxes, and discounts.",
+      "type": "object",
+      "properties": {
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "vehicleInfo": { "type": "string", "maxLength": 140 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Accepted", "Expired", "Converted"] },
+        "validUntil": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quoteNumber", "customerName", "vehicleInfo", "items", "subtotal", "discount", "taxRate", "taxAmount", "total", "status", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Invoice and payment tracking document with partial/full payment history.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "appointmentId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "customerEmail": { "type": "string", "maxLength": 120 },
+        "customerAddress": { "type": "string", "maxLength": 240 },
+        "vehicleInfo": { "type": "string", "maxLength": 140 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Partially Paid", "Unpaid", "Overdue"] },
+        "payments": { "type": "array" },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "customerName", "vehicleInfo", "items", "subtotal", "discount", "taxRate", "taxAmount", "total", "amountPaid", "balanceDue", "paymentStatus", "payments", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Detailing studio consumable or chemical product inventory record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "supplier": { "type": "string", "maxLength": 100 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "minStockLevel": { "type": "number" },
+        "purchasePrice": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "supplier", "quantity", "unit", "minStockLevel", "purchasePrice", "createdAt", "updatedAt"]
+    },
+    "CrmNotification": {
+      "title": "CrmNotification",
+      "description": "Follow-up reminder or operational alert inside the CRM notification center.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["Appointment", "Quotation", "Follow-up", "Payment", "Completion", "Repeat Service", "Birthday", "Inventory"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 400 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "read": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "read", "priority", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit and recent CRM activity log entry.",
+      "type": "object",
+      "properties": {
+        "actorName": { "type": "string", "maxLength": 100 },
+        "action": { "type": "string", "maxLength": 60 },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorName", "action", "entityType", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StudioSettings" },
+      "description": "Public studio configuration document (studio)."
+    },
+    "/adminSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Internal CRM and booking configuration document (config)."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Catalog of 8+ automotive detailing services and editable packages."
+    },
+    "/gallery/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Showcase and before-and-after detailing gallery."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts and RBAC role assignments."
+    },
+    "/staffInvites/{emailKey}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Trusted staff role invitations keyed by email."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer database with vehicles, coordinates, and lifetime value."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Lead pipeline records and communication history."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Customer service appointments and internal assignment notes."
+    },
+    "/availability/{slotKey}": {
+      "schema": { "$ref": "#/entities/AvailabilitySlot" },
+      "description": "Non-PII slot lock collection for double-booking prevention."
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Customer detailing quotations."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Customer invoices and payment records."
+    },
+    "/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Detailing studio chemical and film inventory."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/CrmNotification" },
+      "description": "Automated and manual CRM follow-up reminders."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Recent CRM operational activity timeline."
+    }
+  }
+}
