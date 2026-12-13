@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   User,
-  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -289,9 +288,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, [refreshPublicCatalog]);
 
   useEffect(() => {
-    void getRedirectResult(auth).catch(() => {
-      // Ignore redirect checks when no redirect flow is active
-    });
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       void resolveStaffAccess(firebaseUser);
@@ -314,7 +310,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setAuthError(
           isUsingCustomFirebaseConfig
             ? `Domain "${window.location.hostname}" is not allowlisted in your Firebase project's Authentication -> Settings -> Authorized domains.`
-            : 'Google sign-in is restricted to the authorized CarsPaa Studio CRM URL for this hosted backend. Open the authorized CRM link below to sign in — it connects to the exact same live database.'
+            : `Domain "${window.location.hostname}" is not allowlisted on the built-in preview Firebase project. To enable Google Sign-In on Vercel, add your own Firebase project's VITE_FIREBASE_* environment variables in Vercel and allowlist this domain in Firebase Authentication.`
+        );
+      } else if (msg.includes('api-key-not-valid')) {
+        setAuthError(
+          'Firebase API key is invalid. Check your VITE_FIREBASE_API_KEY value (make sure there are no extra quotes or spaces).'
         );
       } else if (
         msg.includes('web-storage-unsupported') ||
@@ -322,7 +322,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         msg.includes('missing-or-invalid-nonce')
       ) {
         setAuthError(
-          'Browser storage is restricted in this view. Open the CRM in a normal (non-private) browser tab and try again.'
+          'Browser storage is restricted in this view. Close extra sign-in tabs, open the CRM in a normal (non-private) browser tab, and try again.'
         );
       } else if (
         !msg.includes('popup-closed-by-user') &&
