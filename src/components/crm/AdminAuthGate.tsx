@@ -1,15 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
-  CheckCircle2,
+  Check,
+  Copy,
   ExternalLink,
   Lock,
   LogOut,
   ShieldAlert,
 } from 'lucide-react';
+import firebaseConfig from '../../../firebase-applet-config.json';
 import { useStudio } from '../../context/StudioContext';
-import { BOOTSTRAPPED_ADMIN_EMAILS } from '../../lib/firebase';
 import { CarsPaaLogo } from '../common/CarsPaaLogo';
 
 export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -24,6 +25,8 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     navigate,
   } = useStudio();
 
+  const [copiedDomain, setCopiedDomain] = useState(false);
+
   const isInIframe =
     typeof window !== 'undefined' &&
     (() => {
@@ -33,6 +36,22 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         return true;
       }
     })();
+
+  const currentHostname =
+    typeof window !== 'undefined' ? window.location.hostname : '';
+  const isDomainError = Boolean(authError && authError.includes('Authorized domains'));
+  const firebaseAuthSettingsUrl = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+
+  const handleCopyDomain = async () => {
+    if (!currentHostname) return;
+    try {
+      await navigator.clipboard.writeText(currentHostname);
+      setCopiedDomain(true);
+      window.setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  };
 
   if (!authReady) {
     return (
@@ -82,9 +101,41 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
           )}
 
           {authError && (
-            <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex items-start gap-2.5">
-              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{authError}</span>
+            <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
+                <span>{authError}</span>
+              </div>
+              {isDomainError && currentHostname && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDomain()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white font-mono text-[11px] cursor-pointer"
+                  >
+                    {copiedDomain ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#119447]" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy {currentHostname}
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={firebaseAuthSettingsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F5BD12] text-[#080808] font-semibold text-[11px] hover:bg-[#e5ae0b]"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Open Firebase Console
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
@@ -121,22 +172,9 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 {authLoading ? 'Signing in...' : 'Sign In with Google'}
               </button>
 
-              <div className="p-3.5 rounded-lg bg-[#080808] border border-white/10 space-y-2 text-xs">
-                <p className="font-medium text-white flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#119447]" />
-                  Authorized Studio Gmail Accounts
-                </p>
-                <div className="space-y-1 font-mono text-[11px] text-[#A5A5A5]">
-                  {BOOTSTRAPPED_ADMIN_EMAILS.map((email) => (
-                    <p key={email} className="text-[#D4D4D4]">
-                      {email}
-                    </p>
-                  ))}
-                </div>
-                <p className="text-[11px] text-[#A5A5A5]">
-                  Your session stays signed in automatically across visits on this device.
-                </p>
-              </div>
+              <p className="text-xs text-center text-[#A5A5A5]">
+                Role-based access enforced via Firebase Authentication and Firestore Security Rules.
+              </p>
             </div>
           )}
 
