@@ -33,7 +33,6 @@ export const auth = authInstance;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export const OAUTH_CLIENT_ID = firebaseConfig.oAuthClientId || '';
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'shonkijatt270808@gmail.com';
 export const BOOTSTRAPPED_ADMIN_EMAILS = [
   'shonkijatt270808@gmail.com',

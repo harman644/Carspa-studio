@@ -30,10 +30,13 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email in [
-        'shonkijatt270808@gmail.com',
-        'carspaaofficial@gmail.com'
-      ];
+      return isVerified() &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'shonkijatt270808@gmail.com',
+          'carspaaofficial@gmail.com'
+        ];
     }
 
     function staffPath(uid) {
@@ -229,10 +232,12 @@ service cloud.firestore {
 
     function isValidStaffInviteClaim(staffId) {
       return isVerified() &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
         staffId == request.auth.uid &&
-        exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)) &&
-        incoming().role == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.role &&
-        incoming().email == request.auth.token.email &&
+        exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())) &&
+        incoming().role == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.role &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
         incoming().status == 'Active';
     }
 
@@ -539,11 +544,11 @@ service cloud.firestore {
 
     // Trusted staff invites
     match /staffInvites/{emailKey} {
-      allow get: if isManagerOrAdmin() || (isVerified() && request.auth.token.email == emailKey);
+      allow get: if isManagerOrAdmin() || (isVerified() && ('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.lower() == emailKey);
       allow list: if isManagerOrAdmin();
       allow create, update: if isManagerOrAdmin() &&
         isValidStaffInvite(incoming()) && incoming().createdAt == request.time;
-      allow delete: if isManagerOrAdmin() || (isVerified() && request.auth.token.email == emailKey);
+      allow delete: if isManagerOrAdmin() || (isVerified() && ('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.lower() == emailKey);
     }
 
     // Customer CRM records (PII isolated to Staff)

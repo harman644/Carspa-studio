@@ -1,46 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   ExternalLink,
   Lock,
   LogOut,
   ShieldAlert,
 } from 'lucide-react';
 import { useStudio } from '../../context/StudioContext';
-import { OAUTH_CLIENT_ID } from '../../lib/firebase';
+import { BOOTSTRAPPED_ADMIN_EMAILS } from '../../lib/firebase';
 import { CarsPaaLogo } from '../common/CarsPaaLogo';
-
-interface GoogleCredentialResponse {
-  credential?: string;
-}
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: {
-          initialize: (cfg: {
-            client_id: string;
-            callback: (resp: GoogleCredentialResponse) => void;
-            itp_support?: boolean;
-            ux_mode?: 'popup' | 'redirect';
-          }) => void;
-          renderButton: (
-            el: HTMLElement,
-            options: {
-              theme?: 'outline' | 'filled_blue' | 'filled_black';
-              size?: 'large' | 'medium' | 'small';
-              shape?: 'rectangular' | 'pill';
-              text?: 'signin_with' | 'continue_with' | 'signin';
-              width?: number;
-            }
-          ) => void;
-        };
-      };
-    };
-  }
-}
 
 export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -50,16 +20,9 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     authLoading,
     authError,
     signInWithGoogle,
-    signInWithGoogleIdToken,
     signOutUser,
     navigate,
   } = useStudio();
-
-  const gisContainerRef = useRef<HTMLDivElement | null>(null);
-  const idTokenCallbackRef = useRef(signInWithGoogleIdToken);
-  idTokenCallbackRef.current = signInWithGoogleIdToken;
-
-  const [gisReady, setGisReady] = useState(false);
 
   const isInIframe =
     typeof window !== 'undefined' &&
@@ -70,71 +33,6 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         return true;
       }
     })();
-
-  const isIOS =
-    typeof navigator !== 'undefined' &&
-    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-
-  useEffect(() => {
-    if (user || !authReady || !OAUTH_CLIENT_ID) return;
-
-    let mounted = true;
-    let attempts = 0;
-
-    // Ensure Google Identity Services script is present even if cached HTML missed it
-    if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    }
-
-    const tryInitGis = () => {
-      if (!mounted) return false;
-      const gsi = window.google?.accounts?.id;
-      const container = gisContainerRef.current;
-      if (!gsi || !container) return false;
-
-      gsi.initialize({
-        client_id: OAUTH_CLIENT_ID,
-        itp_support: true,
-        ux_mode: 'popup',
-        callback: (resp) => {
-          if (resp.credential) {
-            void idTokenCallbackRef.current(resp.credential);
-          }
-        },
-      });
-
-      const buttonWidth = Math.min(340, Math.max(240, container.clientWidth || 320));
-      container.innerHTML = '';
-      gsi.renderButton(container, {
-        theme: 'filled_black',
-        size: 'large',
-        shape: 'rectangular',
-        text: 'continue_with',
-        width: buttonWidth,
-      });
-      setGisReady(true);
-      return true;
-    };
-
-    if (tryInitGis()) return;
-
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      if (tryInitGis() || attempts > 30) {
-        window.clearInterval(timer);
-      }
-    }, 250);
-
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [authReady, user]);
 
   if (!authReady) {
     return (
@@ -163,27 +61,23 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             </div>
           </div>
 
-          {(isInIframe || isIOS) && typeof window !== 'undefined' && (
+          {isInIframe && typeof window !== 'undefined' && (
             <div className="p-3.5 rounded-lg bg-[#080808] border border-[#F5BD12]/40 text-xs space-y-2.5">
               <div className="flex items-start gap-2 text-[#D4D4D4]">
                 <AlertCircle className="w-4 h-4 text-[#F5BD12] shrink-0 mt-0.5" />
                 <span>
-                  {isInIframe
-                    ? 'Mobile and Safari browsers block Google login inside embedded previews.'
-                    : 'On iPhone, use the official Google button below. Avoid private browsing so session state persists.'}
+                  Mobile and Safari browsers can block Google login inside embedded previews.
                 </span>
               </div>
-              {isInIframe && (
-                <a
-                  href={window.location.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#F5BD12] text-[#080808] font-semibold text-xs hover:bg-[#e5ae0b] transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Open CRM in Full Browser Tab
-                </a>
-              )}
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#F5BD12] text-[#080808] font-semibold text-xs hover:bg-[#e5ae0b] transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open CRM in Full Browser Tab
+              </a>
             </div>
           )}
 
@@ -217,49 +111,32 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Primary Direct Google Sign-In (bypasses firebaseapp.com/__/auth/handler sessionStorage) */}
-              {OAUTH_CLIENT_ID && (
-                <div className="space-y-1.5">
-                  <div
-                    ref={gisContainerRef}
-                    className="flex justify-center items-center min-h-[44px] w-full"
-                  />
-                  {!gisReady && (
-                    <p className="text-[11px] text-center text-[#A5A5A5]">
-                      Loading Google Sign-In...
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center gap-3 text-[11px] text-[#A5A5A5]">
-                <span className="flex-1 h-px bg-white/10" />
-                <span>{gisReady ? 'or desktop popup' : 'sign in'}</span>
-                <span className="flex-1 h-px bg-white/10" />
-              </div>
-
               <button
                 type="button"
                 disabled={authLoading}
                 onClick={signInWithGoogle}
-                className={`w-full inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
-                  gisReady
-                    ? 'border border-white/15 text-[#D4D4D4] hover:text-white hover:bg-white/5'
-                    : 'bg-[#F5BD12] text-[#080808] hover:bg-[#e5ae0b] text-sm py-3'
-                }`}
+                className="btn-gold-glow w-full inline-flex items-center justify-center gap-2.5 py-3 px-4 rounded-lg bg-[#F5BD12] text-[#080808] font-semibold text-sm hover:bg-[#e5ae0b] transition-colors cursor-pointer disabled:opacity-60"
               >
                 <Lock className="w-4 h-4" />
-                {authLoading
-                  ? 'Signing in...'
-                  : gisReady
-                    ? 'Continue via Firebase Popup (Desktop)'
-                    : 'Sign In with Google'}
+                {authLoading ? 'Signing in...' : 'Sign In with Google'}
               </button>
 
-              <p className="text-xs text-center text-[#A5A5A5]">
-                Role-based permissions enforced via Firebase Authentication and Firestore Security
-                Rules.
-              </p>
+              <div className="p-3.5 rounded-lg bg-[#080808] border border-white/10 space-y-2 text-xs">
+                <p className="font-medium text-white flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#119447]" />
+                  Authorized Studio Gmail Accounts
+                </p>
+                <div className="space-y-1 font-mono text-[11px] text-[#A5A5A5]">
+                  {BOOTSTRAPPED_ADMIN_EMAILS.map((email) => (
+                    <p key={email} className="text-[#D4D4D4]">
+                      {email}
+                    </p>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#A5A5A5]">
+                  Your session stays signed in automatically across visits on this device.
+                </p>
+              </div>
             </div>
           )}
 
